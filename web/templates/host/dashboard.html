@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf, role_badge, stats_cards, approved_list, appointments_queue with context %}
+{% block title %}لوحة مدير النظام{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-extrabold mb-4">لوحة مدير النظام</h1>
+
+<section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-6">
+  {% for label, val, color in [('حسابات نشطة', stats.users, 'indigo'), ('حسابات معطلة', stats.disabled, 'slate'), ('الطلبات', stats.requests, 'amber'), ('الإعلانات', stats.announcements, 'sky'), ('حصص الجداول', stats.schedules, 'teal'), ('الشكاوى', stats.complaints, 'rose')] %}
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 text-center">
+    <div class="text-3xl font-extrabold text-{{ color }}-600">{{ val }}</div>
+    <div class="text-xs text-slate-500 mt-1">{{ label }}</div>
+  </div>
+  {% endfor %}
+</section>
+<div class="flex flex-wrap gap-2 mb-6 text-sm">
+  {% for r, n in by_role.items() %}<span class="bg-white rounded-full px-3 py-1 border border-slate-100">{{ role_badge(r) }} <b class="mr-1">{{ n }}</b></span>{% endfor %}
+</div>
+
+{{ stats_cards(ov) }}
+
+<section id="settings" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 mb-6">
+  <h2 class="font-bold text-lg mb-3">🏛️ هوية القسم</h2>
+  <p class="text-xs text-slate-500 mb-3">تظهر هذه الأسماء في الشريط العلوي وشاشة الدخول والوثائق الرسمية المطبوعة.</p>
+  <form method="post" action="{{ url_for('host.update_settings') }}" class="grid md:grid-cols-4 gap-2">
+    {{ csrf() }}
+    <input name="university_name" required maxlength="150" value="{{ dept.university_name }}" placeholder="اسم الجامعة" class="rounded-lg border border-slate-300 px-3 py-2">
+    <input name="college_name" required maxlength="150" value="{{ dept.college_name }}" placeholder="اسم الكلية" class="rounded-lg border border-slate-300 px-3 py-2">
+    <input name="department_name" required maxlength="150" value="{{ dept.department_name }}" placeholder="اسم القسم" class="rounded-lg border border-slate-300 px-3 py-2">
+    <button class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2">حفظ</button>
+  </form>
+</section>
+
+{{ approved_list(approved) }}
+
+<section class="grid lg:grid-cols-3 gap-6 mb-8">
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+    <h2 class="font-bold text-lg mb-3">➕ إنشاء حساب جديد</h2>
+    <form method="post" action="{{ url_for('host.create') }}" class="space-y-3">
+      {{ csrf() }}
+      <input name="full_name" required placeholder="الاسم الكامل" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+      <input name="password" type="password" required minlength="6" placeholder="كلمة المرور (6 أحرف فأكثر)" dir="ltr" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-left">
+      <div class="flex gap-2">
+        <select name="role" class="flex-1 rounded-lg border border-slate-300 px-3 py-2">
+          {% for r in assignable %}<option value="{{ r.value }}">{{ r.label_ar }} ({{ r.prefix }})</option>{% endfor %}
+        </select>
+        <select name="stage" class="rounded-lg border border-slate-300 px-3 py-2" title="المرحلة (للطلبة)">
+          {% for s in [1,2,3,4] %}<option value="{{ s }}">م{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <p class="text-xs text-slate-400">سيُولَّد رقم الحساب تلقائياً (يبدأ من 1000).</p>
+      <button class="w-full rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2">إنشاء</button>
+    </form>
+  </div>
+
+  <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <h2 class="font-bold text-lg">👥 إدارة الحسابات والمعرّفات</h2>
+      <form method="get" class="flex gap-2">
+        <input name="q" value="{{ q }}" placeholder="بحث بالرقم أو الاسم" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+        <button class="rounded-lg bg-slate-800 text-white px-3 py-1.5 text-sm">بحث</button>
+        {% if q %}<a href="{{ url_for('host.dashboard') }}" class="px-2 py-1.5 text-sm text-slate-500">مسح</a>{% endif %}
+      </form>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-right">
+        <thead class="bg-slate-50 text-slate-500"><tr>
+          <th class="p-2">الرمز</th><th class="p-2">الاسم</th><th class="p-2">الدور</th><th class="p-2">الحالة</th><th class="p-2">الإجراءات</th></tr></thead>
+        <tbody>
+        {% for u in accounts %}
+          {% set locked = u.account_id == 1000 or u.account_id == actor.account_id or u.role >= actor.role %}
+          <tr class="border-t border-slate-100 {{ 'bg-slate-50 text-slate-400' if u.is_deleted }}">
+            <td class="p-2 font-mono" dir="ltr">{{ u.display_code }}</td>
+            <td class="p-2">{{ u.full_name }}{% if u.stage %} <span class="text-xs text-slate-400">(م{{ u.stage }})</span>{% endif %}</td>
+            <td class="p-2">{{ role_badge(u.role) }}</td>
+            <td class="p-2">{% if u.is_deleted %}<span class="text-rose-500 font-semibold">معطّل</span>{% else %}<span class="text-emerald-600 font-semibold">نشط</span>{% endif %}</td>
+            <td class="p-2">
+              {% if u.account_id == 1000 %}<span class="text-xs text-slate-400">🔒 حساب جذر محمي</span>
+              {% elif locked %}<span class="text-xs text-slate-400">—</span>
+              {% else %}
+              <div class="flex flex-wrap items-center gap-2">
+                {% if not u.is_deleted %}
+                <form method="post" action="{{ url_for('host.change_role', account_id=u.account_id) }}" class="flex gap-1">
+                  {{ csrf() }}
+                  <select name="role" class="rounded border border-slate-300 px-1 py-1 text-xs">
+                    {% for r in assignable %}<option value="{{ r.value }}" {{ 'selected' if r.value == u.role }}>{{ r.label_ar }}</option>{% endfor %}
+                  </select>
+                  <button class="rounded bg-sky-600 text-white px-2 py-1 text-xs">تغيير</button>
+                </form>
+                <form method="post" action="{{ url_for('host.disable', account_id=u.account_id) }}" onsubmit="return confirm('تعطيل هذا الحساب؟')">{{ csrf() }}
+                  <button class="rounded bg-amber-500 text-white px-2 py-1 text-xs">تعطيل</button></form>
+                {% else %}
+                <form method="post" action="{{ url_for('host.restore', account_id=u.account_id) }}">{{ csrf() }}
+                  <button class="rounded bg-emerald-600 text-white px-2 py-1 text-xs">استعادة</button></form>
+                {% endif %}
+                <button type="button" onclick="askHardDelete({{ u.account_id }}, '{{ u.display_code }}')" class="rounded bg-rose-600 text-white px-2 py-1 text-xs">حذف نهائي</button>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="p-6 text-center text-slate-400">لا توجد نتائج</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+  <h2 class="font-bold text-lg mb-3">📜 سجل تدقيق النظام <span class="text-xs text-slate-400 font-normal">(آخر 100 عملية)</span></h2>
+  <div class="overflow-x-auto max-h-96 overflow-y-auto">
+    <table class="w-full text-sm text-right">
+      <thead class="bg-slate-50 text-slate-500 sticky top-0"><tr><th class="p-2">الوقت</th><th class="p-2">الإجراء</th><th class="p-2">المنفّذ</th><th class="p-2">الهدف</th><th class="p-2">التفاصيل</th></tr></thead>
+      <tbody>
+      {% for l in logs %}
+        <tr class="border-t border-slate-100">
+          <td class="p-2 whitespace-nowrap text-slate-500" dir="ltr">{{ l.timestamp|dt }}</td>
+          <td class="p-2"><span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-mono">{{ l.action }}</span></td>
+          <td class="p-2 font-mono">{{ l.actor_id or 'النظام' }}</td>
+          <td class="p-2 font-mono">{{ l.target_id or '—' }}</td>
+          <td class="p-2">{{ l.details }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="p-6 text-center text-slate-400">لا توجد سجلات</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Hard delete confirmation modal -->
+<div id="hdModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
+    <h3 class="text-lg font-extrabold text-rose-600 mb-2">⚠️ تأكيد الحذف النهائي</h3>
+    <p class="text-sm text-slate-600 mb-4">سيتم حذف الحساب <b id="hdCode" dir="ltr"></b> وجميع طلباته نهائياً ولا يمكن التراجع عن ذلك.</p>
+    <form id="hdForm" method="post" class="flex gap-2 justify-end">
+      {{ csrf() }}
+      <button type="button" onclick="document.getElementById('hdModal').classList.add('hidden')" class="rounded-lg bg-slate-100 px-4 py-2 font-semibold">إلغاء</button>
+      <button class="rounded-lg bg-rose-600 text-white px-4 py-2 font-semibold">حذف نهائي</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function askHardDelete(id, code) {
+  document.getElementById('hdCode').textContent = code;
+  document.getElementById('hdForm').action = '/host/' + id + '/hard-delete';
+  document.getElementById('hdModal').classList.remove('hidden');
+}
+</script>
+{% endblock %}

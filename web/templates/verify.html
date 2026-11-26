@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}التحقق من الوثيقة{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto mt-8">
+  {% if result.valid %}
+  {% set r = result.request %}
+  <div class="bg-white rounded-2xl shadow-lg border-t-8 border-emerald-500 p-6">
+    <div class="text-center mb-5">
+      <div class="mx-auto w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-5xl font-bold">✓</div>
+      <h1 class="text-2xl font-extrabold text-emerald-600 mt-3">وثيقة رسمية صحيحة ومعتمدة</h1>
+      <p class="text-sm text-slate-500 mt-1">{{ dept.university_name }} / {{ dept.college_name }} / {{ dept.department_name }}</p>
+    </div>
+    <dl class="text-sm divide-y divide-slate-100">
+      <div class="flex justify-between py-2"><dt class="text-slate-500">الرقم المرجعي</dt><dd class="font-mono font-bold" dir="ltr">{{ r.reference_no }}</dd></div>
+      <div class="flex justify-between py-2"><dt class="text-slate-500">اسم الطالب</dt><dd class="font-semibold">{{ r.student.full_name }}</dd></div>
+      <div class="flex justify-between py-2"><dt class="text-slate-500">رمز الحساب</dt><dd class="font-mono" dir="ltr">{{ r.student.display_code }}</dd></div>
+      <div class="flex justify-between py-2"><dt class="text-slate-500">نوع الطلب</dt><dd class="font-semibold">{{ r.req_type }}</dd></div>
+      <div class="flex justify-between py-2"><dt class="text-slate-500">تاريخ الاعتماد</dt><dd dir="ltr">{{ r.approved_at|dt }}</dd></div>
+      <div class="flex justify-between py-2"><dt class="text-slate-500">اعتمده</dt><dd>{{ r.approved_by_name }}</dd></div>
+      <div class="flex justify-between py-2"><dt class="text-slate-500">رمز التحقق</dt><dd class="font-mono" dir="ltr">{{ r.verification_code }}</dd></div>
+    </dl>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-2xl shadow-lg border-t-8 border-rose-500 p-8 text-center">
+    <div class="mx-auto w-20 h-20 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-5xl font-bold">!</div>
+    <h1 class="text-2xl font-extrabold text-rose-600 mt-3">وثيقة غير صالحة أو مزورة</h1>
+    <p class="text-sm text-slate-500 mt-2">لم يتم العثور على وثيقة معتمدة بهذا الرمز. لا تعتمد على هذه الوثيقة.</p>
+    {% if code %}<p class="font-mono text-xs text-slate-400 mt-3 break-all" dir="ltr">{{ code }}</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

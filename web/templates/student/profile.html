@@ -1,0 +1,32 @@
+﻿{% extends 'base.html' %}
+{% from '_macros.html' import csrf, role_badge with context %}
+{% block title %}حسابي{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-extrabold mb-4">حسابي</h1>
+<div class="grid md:grid-cols-2 gap-6">
+  <div class="space-y-6">
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+      <h2 class="font-bold text-lg mb-3">المعلومات</h2>
+      <dl class="text-sm space-y-2">
+        <div class="flex justify-between"><dt class="text-slate-500">الاسم</dt><dd class="font-semibold">{{ actor.full_name }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">رمز الحساب</dt><dd class="font-mono font-semibold" dir="ltr">{{ actor.display_code }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">رقم الحساب</dt><dd class="font-mono" dir="ltr">{{ actor.account_id }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">الدور</dt><dd>{{ role_badge(actor.role) }}</dd></div>
+        {% if actor.stage %}<div class="flex justify-between"><dt class="text-slate-500">المرحلة</dt><dd>{{ actor.stage }}</dd></div>{% endif %}
+      </dl>
+      <h3 class="font-bold mt-4 mb-2 text-sm">الصلاحيات</h3>
+      <div class="flex flex-wrap gap-1">{% for p in permissions %}<span class="bg-slate-100 text-slate-600 rounded px-2 py-0.5 text-xs font-mono" dir="ltr">{{ p }}</span>{% endfor %}</div>
+    </section>
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+      <h2 class="font-bold text-lg mb-3">تغيير كلمة المرور</h2>
+      <form method="post" action="{{ url_for('student.change_password') }}" class="space-y-2">
+        {{ csrf() }}
+        <input type="password" name="old_password" required placeholder="كلمة المرور الحالية" dir="ltr" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-left">
+        <input type="password" name="new_password" required minlength="6" placeholder="كلمة المرور الجديدة" dir="ltr" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-left">
+        <input type="password" name="confirm_password" required minlength="6" placeholder="تأكيد كلمة المرور" dir="ltr" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-left">
+        <button class="rounded-lg bg-indigo-600 text-white px-5 py-2 font-semibold">حفظ</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

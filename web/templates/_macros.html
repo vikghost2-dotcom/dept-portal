@@ -1,0 +1,157 @@
+﻿{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro role_badge(role) %}
+{% set colors = {1: 'bg-sky-100 text-sky-700', 2: 'bg-teal-100 text-teal-700', 3: 'bg-amber-100 text-amber-700', 4: 'bg-violet-100 text-violet-700', 5: 'bg-rose-100 text-rose-700'} %}
+<span class="inline-block rounded-full px-3 py-0.5 text-xs font-bold {{ colors[role|int] }}">{{ Role(role|int).label_ar }}</span>
+{% endmacro %}
+
+{% macro status_badge(req) %}
+{% set c = {'pending_rapporteur': 'bg-amber-100 text-amber-700', 'pending_head': 'bg-violet-100 text-violet-700', 'approved': 'bg-emerald-100 text-emerald-700', 'rejected': 'bg-rose-100 text-rose-700'} %}
+<span class="inline-block rounded-full px-3 py-0.5 text-xs font-bold {{ c[req.status] }}">{{ req.status_label }}</span>
+{% endmacro %}
+
+{# Step-by-step tracker for an official request #}
+{% macro stepper(req) %}
+{% set labels = ['تقديم الطلب', 'مراجعة المقرر', 'اعتماد رئيس القسم', ('مقبول' if req.status == 'approved' else 'مرفوض' if req.status == 'rejected' else 'القرار النهائي')] %}
+<ol class="flex items-start w-full mt-3">
+  {% for state in req.step_states %}
+  {% set dot = {'done': 'bg-emerald-500 text-white', 'active': 'bg-amber-400 text-white animate-pulse', 'pending': 'bg-slate-200 text-slate-500', 'failed': 'bg-rose-500 text-white'}[state] %}
+  <li class="flex-1 flex flex-col items-center text-center relative">
+    {% if not loop.first %}
+    <span class="absolute top-4 right-1/2 w-full h-1 -z-0 {{ 'bg-emerald-400' if state in ['done','active','failed'] and req.step_states[loop.index0-1] == 'done' else 'bg-slate-200' }}"></span>
+    {% endif %}
+    <span class="relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold {{ dot }}">
+      {{ '✓' if state == 'done' else '✕' if state == 'failed' else loop.index }}
+    </span>
+    <span class="mt-1 text-xs {{ 'text-rose-600 font-bold' if state == 'failed' else 'text-slate-600' }}">{{ labels[loop.index0] }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro announcement_item(a, deletable=False, delete_url=None) %}
+<div class="border border-slate-100 rounded-xl p-4 bg-slate-50">
+  <div class="flex items-start justify-between gap-2">
+    <h4 class="font-bold">{{ a.title }}</h4>
+    <span class="text-xs rounded-full px-2 py-0.5 {{ 'bg-indigo-100 text-indigo-700' if a.stage else 'bg-slate-200 text-slate-600' }} whitespace-nowrap">{{ 'المرحلة %d' % a.stage if a.stage else 'عام للقسم' }}</span>
+  </div>
+  <p class="text-sm text-slate-700 mt-1 whitespace-pre-line">{{ a.body }}</p>
+  <div class="flex items-center justify-between mt-2 text-xs text-slate-400">
+    <span>{{ a.author_name }} · {{ a.created_at|dt }}</span>
+    {% if deletable %}
+    <form method="post" action="{{ delete_url }}" onsubmit="return confirm('حذف هذا الإعلان؟')">{{ csrf() }}
+      <button class="text-rose-500 hover:underline">حذف</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% macro announcement_form(action, show_stage=True) %}
+<form method="post" action="{{ action }}" class="space-y-3">
+  {{ csrf() }}
+  <input name="title" required maxlength="200" placeholder="عنوان الإعلان" class="w-full rounded-lg border-slate-300 border px-3 py-2">
+  <textarea name="body" required rows="3" placeholder="نص الإعلان" class="w-full rounded-lg border-slate-300 border px-3 py-2"></textarea>
+  <div class="flex gap-2">
+    <select name="stage" class="rounded-lg border border-slate-300 px-3 py-2 flex-1">
+      <option value="all">عام للقسم</option>
+      {% for s in [1,2,3,4] %}<option value="{{ s }}">المرحلة {{ s }}</option>{% endfor %}
+    </select>
+    <button class="rounded-lg bg-indigo-600 text-white px-5 py-2 font-semibold hover:bg-indigo-700">نشر</button>
+  </div>
+</form>
+{% endmacro %}
+
+{# Weekly schedule table. editable => rapporteur controls #}
+{% macro schedule_table(schedule, editable=False) %}
+<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+  {% for day_idx, items in schedule.items() %}
+  <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
+    <h4 class="font-bold text-indigo-700 mb-2">{{ DAYS[day_idx] }}</h4>
+    {% for it in items %}
+    <div class="bg-white rounded-lg border border-slate-100 p-2 mb-2 text-sm">
+      <div class="font-semibold">{{ it.subject }}</div>
+      <div class="text-slate-500 text-xs" dir="ltr" style="text-align:right">{{ it.start_time }} – {{ it.end_time }}</div>
+      <div class="text-slate-500 text-xs">{{ it.instructor or '' }}{% if it.room %} · قاعة {{ it.room }}{% endif %}</div>
+      {% if editable %}
+      <div class="flex gap-3 mt-1 text-xs">
+        <button type="button" class="text-sky-600 hover:underline"
+          onclick='openEdit({{ {"id": it.id, "stage": it.stage, "day": it.day, "start": it.start_time, "end": it.end_time, "subject": it.subject, "instructor": it.instructor or "", "room": it.room or ""}|tojson }})'>تعديل</button>
+        <form method="post" action="{{ url_for('rapporteur.delete_schedule', schedule_id=it.id) }}" onsubmit="return confirm('حذف هذه الحصة؟')">{{ csrf() }}
+          <button class="text-rose-500 hover:underline">حذف</button></form>
+      </div>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-400">لا توجد محاضرات</p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+
+{% macro doc_button(r) %}
+{% if r.status == 'approved' and r.verification_code %}
+<a href="{{ url_for('documents.document', request_id=r.id) }}" target="_blank" class="inline-block rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold">🖨️ عرض وطباعة الوثيقة الرسمية</a>
+{% endif %}
+{% endmacro %}
+
+{% macro stats_cards(ov, show_stage=True) %}
+<section class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 text-center"><div class="text-3xl font-extrabold text-amber-600">{{ ov.pending }}</div><div class="text-xs text-slate-500 mt-1">طلبات قيد المعالجة</div></div>
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 text-center"><div class="text-3xl font-extrabold text-emerald-600">{{ ov.approved }}</div><div class="text-xs text-slate-500 mt-1">طلبات معتمدة</div></div>
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 text-center"><div class="text-3xl font-extrabold text-sky-600">{{ ov.upcoming_appointments }}</div><div class="text-xs text-slate-500 mt-1">مواعيد قادمة</div></div>
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 text-center"><div class="text-3xl font-extrabold text-rose-600">{{ ov.rejected }}</div><div class="text-xs text-slate-500 mt-1">طلبات مرفوضة</div></div>
+</section>
+{% if show_stage %}
+<section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 mb-6">
+  <h3 class="font-bold text-sm mb-3">الطلبة النشطون حسب المرحلة</h3>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    {% for stage, n in ov.students_per_stage.items() %}
+    <div class="rounded-xl bg-slate-50 p-3 text-center"><div class="text-2xl font-extrabold text-indigo-600">{{ n }}</div><div class="text-xs text-slate-500">المرحلة {{ stage }}</div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro approved_list(approved) %}
+<section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 mb-6">
+  <h2 class="font-bold text-lg mb-3">✅ آخر الوثائق المعتمدة</h2>
+  <div class="overflow-x-auto"><table class="w-full text-sm text-right">
+  {% for r in approved %}
+    <tr class="border-t border-slate-100"><td class="p-2 font-mono" dir="ltr">{{ r.reference_no }}</td><td class="p-2">{{ r.req_type }}</td><td class="p-2">{{ r.student.full_name }}</td><td class="p-2 text-xs text-slate-400">{{ r.approved_at|dt }}</td><td class="p-2">{{ doc_button(r) }}</td></tr>
+  {% else %}
+    <tr><td class="p-4 text-center text-slate-400">لا توجد وثائق معتمدة بعد</td></tr>
+  {% endfor %}
+  </table></div>
+</section>
+{% endmacro %}
+
+{% macro appointments_queue(appointments) %}
+<section id="appointments" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 mb-6">
+  <h2 class="font-bold text-lg mb-3">📅 طابور المواعيد <span class="text-sm bg-sky-100 text-sky-700 rounded-full px-2">{{ appointments|length }}</span></h2>
+  <div class="space-y-3">
+  {% for a in appointments %}
+    <div class="border border-slate-100 rounded-xl p-4 bg-slate-50">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div><span class="font-bold">{{ a.student.full_name }}</span> <span class="text-slate-500 text-sm" dir="ltr">({{ a.student.display_code }})</span>
+          {% if actor.role == Role.HOST %}<span class="text-xs text-slate-400">← {{ a.target_label }}</span>{% endif %}</div>
+        <div class="flex items-center gap-2"><span class="text-sm font-semibold" dir="ltr">{{ a.scheduled_at|dt }}</span>
+          <span class="rounded-full px-3 py-0.5 text-xs font-bold bg-{{ a.status_color }}-100 text-{{ a.status_color }}-700">{{ a.status_label }}</span></div>
+      </div>
+      <p class="text-sm mt-2">{{ a.reason }}</p>
+      <form method="post" class="mt-3 flex flex-wrap gap-2">
+        {{ csrf() }}
+        <input name="note" placeholder="ملاحظة (مطلوبة عند الإلغاء)" class="flex-1 min-w-48 rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        {% if a.status == 'pending' %}<button formaction="{{ url_for('appointments.handle', appointment_id=a.id, action='confirm') }}" class="rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 text-sm font-bold">تأكيد الموعد</button>{% endif %}
+        {% if a.status == 'confirmed' %}<button formaction="{{ url_for('appointments.handle', appointment_id=a.id, action='complete') }}" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-sm font-bold">تمت المقابلة</button>{% endif %}
+        <button formaction="{{ url_for('appointments.handle', appointment_id=a.id, action='cancel') }}" class="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-sm font-bold">إلغاء</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="text-center text-slate-400 py-4">لا توجد مواعيد نشطة</p>
+  {% endfor %}
+  </div>
+</section>
+{% endmacro %}

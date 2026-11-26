@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}وثيقة رسمية {{ req.reference_no }}{% endblock %}
+{% block content %}
+<style>
+  .paper{background:#fff;color:#111;max-width:210mm;margin:0 auto;padding:18mm 16mm;border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 4px 20px rgba(0,0,0,.12);position:relative}
+  .paper table{width:100%;border-collapse:collapse;margin:18px 0}
+  .paper td{border:1px solid #94a3b8;padding:8px 12px;color:#111}
+  .paper td.k{background:#f1f5f9;width:32%;font-weight:700;color:#111}
+  .stamp{width:140px;height:140px;border:4px double #1d4ed8;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1d4ed8;transform:rotate(-12deg);font-weight:800;line-height:1.3;font-size:13px}
+  @media print{
+    @page{size:A4;margin:10mm}
+    html,body{background:#fff!important;color:#111!important}
+    main{padding:0!important;max-width:none!important}
+    .paper{border:none!important;box-shadow:none!important;padding:0!important;max-width:none!important}
+  }
+</style>
+<div class="no-print max-w-[210mm] mx-auto mb-4 flex gap-2 justify-between">
+  <a href="javascript:history.back()" class="rounded-lg bg-slate-100 text-slate-700 px-4 py-2 font-semibold">← رجوع</a>
+  <button onclick="window.print()" class="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 font-bold">🖨️ طباعة / حفظ كـ PDF</button>
+</div>
+
+<article class="paper">
+  <header style="text-align:center;border-bottom:3px double #1e3a8a;padding-bottom:14px">
+    <div style="font-size:22px;font-weight:800;color:#1e3a8a">{{ dept.university_name }}</div>
+    <div style="font-size:18px;font-weight:700;color:#111">{{ dept.college_name }}</div>
+    <div style="font-size:18px;font-weight:700;color:#111">{{ dept.department_name }}</div>
+  </header>
+
+  <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:14px;color:#111">
+    <div>الرقم المرجعي: <b dir="ltr">{{ req.reference_no }}</b></div>
+    <div>التاريخ: <b dir="ltr">{{ req.approved_at.strftime('%Y-%m-%d') }}</b></div>
+  </div>
+
+  <h1 style="text-align:center;font-size:24px;font-weight:800;margin:22px 0 4px;color:#111">وثيقة رسمية — {{ req.req_type }}</h1>
+  <p style="text-align:center;color:#475569;font-size:13px">صادرة إلكترونياً عن {{ dept.department_name }}</p>
+
+  <table>
+    <tr><td class="k">اسم الطالب</td><td>{{ req.student.full_name }}</td></tr>
+    <tr><td class="k">رمز الحساب</td><td dir="ltr" style="text-align:right">{{ req.student.display_code }}</td></tr>
+    {% if req.student.stage %}<tr><td class="k">المرحلة الدراسية</td><td>{{ req.student.stage }}</td></tr>{% endif %}
+    <tr><td class="k">نوع الطلب</td><td>{{ req.req_type }}</td></tr>
+    <tr><td class="k">تفاصيل الطلب</td><td style="white-space:pre-line">{{ req.details }}</td></tr>
+    <tr><td class="k">قرار رئيس القسم</td><td><b style="color:#047857">موافقة</b>{% if req.head_note %} — {{ req.head_note }}{% endif %}</td></tr>
+    <tr><td class="k">اعتمده</td><td>{{ req.approved_by_name }} (رئيس القسم)</td></tr>
+  </table>
+
+  <p style="font-size:14px;line-height:2;color:#111">نشهد بأن الطلب المذكور أعلاه قد تمت مراجعته والموافقة عليه من قبل رئاسة القسم وفق الأصول المتبعة، وأُعطيت هذه الوثيقة بناءً على طلب صاحب العلاقة.</p>
+
+  <footer style="display:flex;justify-content:space-between;align-items:center;margin-top:30px;gap:16px">
+    <div class="stamp"><div>معتمد إلكترونياً</div><div style="font-size:11px">{{ dept.department_name }}</div><div style="font-size:11px" dir="ltr">{{ req.approved_at.strftime('%Y-%m-%d') }}</div></div>
+    <div style="text-align:center;font-size:12px;color:#111">
+      <div style="width:140px;height:140px;margin:0 auto">{{ qr_svg|safe }}</div>
+      <div style="margin-top:4px">امسح الرمز للتحقق من صحة الوثيقة</div>
+      <div dir="ltr" style="font-family:monospace;font-size:12px;margin-top:2px">{{ req.verification_code }}</div>
+    </div>
+  </footer>
+  <p dir="ltr" style="text-align:center;font-size:10px;color:#64748b;margin-top:16px;word-break:break-all">{{ verify_url }}</p>
+</article>
+<style>.paper svg{width:100%;height:100%}</style>
+{% endblock %}
